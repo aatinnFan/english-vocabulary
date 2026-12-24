@@ -1,0 +1,8 @@
+﻿__pycache__/
+*.pyc
+.vscode/
+*.log
+*.tmp
+.env
+history.json
+_test_deploy/

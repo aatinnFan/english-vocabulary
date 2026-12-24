@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>英文單字朗讀學習系統</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#eef2f7;color:#2d3748;min-height:100vh;display:flex;flex-direction:column}
+
+/* Header */
+.app-header{background:linear-gradient(135deg,#2b6cb0,#6b46c1);padding:0 24px;display:flex;align-items:center;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.app-title{color:#fff;font-size:1.2rem;font-weight:700;letter-spacing:2px;padding:14px 0;flex:1}
+.app-status{color:rgba(255,255,255,.75);font-size:.78rem}
+
+/* Tab Bar */
+.tab-bar{display:flex;background:#fff;border-bottom:3px solid #e2e8f0;padding:0 24px;flex-shrink:0}
+.tab-btn{padding:12px 30px;font-size:.93rem;font-weight:600;border:none;background:none;cursor:pointer;color:#718096;border-bottom:3px solid transparent;margin-bottom:-3px;transition:color .2s,border-color .2s;display:flex;align-items:center;gap:7px}
+.tab-btn:hover{color:#2b6cb0}
+.tab-btn.active{color:#6b46c1;border-bottom-color:#6b46c1}
+.tab-badge{background:#e9d8fd;color:#6b46c1;border-radius:10px;padding:1px 8px;font-size:.73rem;font-weight:700;min-width:20px;text-align:center}
+
+/* Tab Pages */
+.tab-page{display:none;flex:1;padding:18px 22px;overflow-y:auto}
+.tab-page.active{display:flex;flex-direction:column;gap:14px}
+
+/* Cards */
+.card{background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 2px 10px rgba(0,0,0,.07)}
+.card-title{font-weight:700;font-size:.9rem;color:#4a5568;margin-bottom:12px;display:flex;align-items:center;gap:7px}
+
+/* ── PAGE 1 grid: left big col + right narrow col ── */
+.p1-grid{display:grid;grid-template-columns:1fr 280px;gap:14px;align-items:start}
+.player-col{display:flex;flex-direction:column;gap:14px}
+
+/* Player card */
+.player-card{background:linear-gradient(135deg,#fce4ec,#ede7f6);border:2px solid #ce93d8}
+.now-word{font-size:1.9rem;font-weight:800;color:#4a148c;text-align:center;padding:8px 0 2px;min-height:54px;letter-spacing:1px;transition:opacity .25s}
+.now-zh{font-size:1rem;color:#7b1fa2;text-align:center;min-height:26px;margin-bottom:12px}
+.ctrl-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}
+.ctrl-btn{width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:transform .1s,filter .15s;flex-shrink:0}
+.ctrl-btn:hover{filter:brightness(1.12)}
+.ctrl-btn:active{transform:scale(.88)}
+#btn-prev,#btn-next{background:#ce93d8;color:#4a148c}
+#btn-play{background:#6a1b9a;color:#fff;width:62px;height:62px;font-size:1.5rem;box-shadow:0 4px 18px rgba(106,27,154,.4)}
+#btn-pause{background:#8e24aa;color:#fff;width:62px;height:62px;font-size:1.5rem;box-shadow:0 4px 18px rgba(142,36,170,.35)}
+#btn-stop{background:#ffcdd2;color:#c62828}
+.prog-wrap{height:8px;background:#e1bee7;border-radius:4px;margin:4px 0 2px;overflow:hidden}
+.prog-fill{height:8px;background:linear-gradient(90deg,#7b1fa2,#ce93d8);border-radius:4px;width:0%;transition:width .4s}
+.prog-lbl{text-align:center;font-size:.74rem;color:#9c27b0;margin-bottom:2px}
+.settings-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding-top:10px;border-top:1px solid #e1bee7;margin-top:6px}
+.settings-row label{font-size:.8rem;color:#6a1b9a;display:flex;align-items:center;gap:5px}
+.settings-row select{font-size:.8rem;padding:4px 8px;border-radius:7px;border:1.5px solid #ce93d8;background:#fce4ec;color:#6a1b9a;cursor:pointer}
+.settings-row input[type=range]{width:84px;accent-color:#9c27b0}
+
+/* Queue card */
+.queue-card{background:linear-gradient(135deg,#e8f5e9,#f1f8e9);border:2px solid #a5d6a7}
+.queue-hdr{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.queue-hdr .card-title{margin-bottom:0;flex:1}
+.queue-scroll{max-height:200px;overflow-y:auto}
+.q-item{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:8px;font-size:.84rem;transition:background .15s}
+.q-item:hover{background:#a5d6a7;transform:translateX(3px)}
+.q-item.playing{background:#a5d6a7;font-weight:700}
+.q-num{width:20px;text-align:right;color:#a5d6a7;font-size:.72rem;flex-shrink:0;font-weight:700}
+.q-word{flex:1;color:#2e7d32;font-weight:600}
+.q-zh{color:#66bb6a;font-size:.78rem;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-rm{cursor:pointer;color:#ef9a9a;font-size:.85rem;padding:0 3px;flex-shrink:0}
+.q-rm:hover{color:#e53e3e}
+.q-empty{color:#a5d6a7;font-size:.82rem;padding:14px 4px;text-align:center}
+
+/* Wordlist card */
+.wordlist-card{background:#fff;border:1.5px solid #e2e8f0}
+.wl-hdr{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.wl-hdr .card-title{margin-bottom:0;flex:1}
+.tbl-wrap{max-height:260px;overflow-y:auto;border-radius:8px;border:1px solid #f0f0f0}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+thead th{background:#f7fafc;color:#4a5568;padding:7px 10px;text-align:left;position:sticky;top:0;z-index:1;border-bottom:1.5px solid #e2e8f0}
+tbody tr{border-bottom:1px solid #f7fafc;cursor:pointer;transition:background .12s}
+tbody tr:hover{background:#e8f5e9}
+td{padding:6px 10px}
+.b-acc{font-size:.7rem;color:#90a4ae;background:#f5f5f5;border-radius:4px;padding:1px 5px}
+.b-date{font-size:.7rem;color:#81c784;background:#f1f8e9;border-radius:4px;padding:1px 6px}
+
+/* ── History right col ── */
+.history-card{background:linear-gradient(160deg,#ede7f6,#e8eaf6);border:2px solid #9fa8da;display:flex;flex-direction:column}
+.hist-intro{font-size:.78rem;color:#7986cb;margin-bottom:10px}
+.date-list{display:flex;flex-direction:column;gap:6px;flex:1;overflow-y:auto;max-height:560px}
+.date-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border-radius:10px;border:1.5px solid #c5cae9;transition:background .15s,border-color .15s}
+.date-row-click{display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;min-width:0}
+.date-row-click:hover .date-main{color:#5c6bc0}
+.date-row.active{background:#d1c4e9;border-color:#5c6bc0}
+.date-row.active .date-main{font-weight:700;color:#4527a0}
+.date-icon{font-size:1.1rem;flex-shrink:0}
+.date-info{flex:1;min-width:0}
+.date-main{font-size:.88rem;font-weight:600;color:#3949ab;transition:color .15s}
+.date-sub{font-size:.74rem;color:#9fa8da;margin-top:1px}
+.date-arrow{font-size:.75rem;color:#9fa8da;transition:transform .2s;flex-shrink:0}
+.date-row.active .date-arrow{transform:rotate(90deg);color:#5c6bc0}
+.date-del{flex-shrink:0;padding:3px 9px;border-radius:6px;border:1px solid #ffcdd2;background:#fff5f5;color:#e57373;font-size:.76rem;cursor:pointer;transition:background .15s,color .15s;font-weight:600}
+.date-del:hover{background:#ffebee;color:#c62828;border-color:#ef9a9a}
+.hist-empty{color:#b0bec5;font-size:.82rem;text-align:center;padding:24px 0}
+
+/* ── PAGE 2 ── */
+.p2-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:860px;margin:0 auto;width:100%}
+.upload-card{background:linear-gradient(135deg,#e3f2fd,#e8eaf6);border:2px solid #90caf9}
+.drop-zone{border:2px dashed #64b5f6;border-radius:12px;padding:34px 20px;text-align:center;color:#1565c0;cursor:pointer;transition:background .2s,border-color .2s}
+.drop-zone:hover,.drop-zone.drag-over{background:#bbdefb;border-color:#1976d2}
+.dz-icon{font-size:2.6rem;margin-bottom:6px}
+.dz-main{font-size:.95rem;font-weight:600;margin-bottom:3px}
+.dz-sub{font-size:.8rem;color:#5c9bc6}
+.import-result{margin-top:10px;padding:9px 12px;background:#e3f2fd;border-radius:8px;font-size:.82rem;color:#1565c0;display:none;border:1px solid #90caf9}
+.manual-card{background:linear-gradient(135deg,#e8f5e9,#f1f8e9);border:2px solid #a5d6a7}
+.manual-form{display:flex;flex-direction:column;gap:9px}
+.input-row{display:flex;gap:7px}
+.word-input-big{flex:1;padding:10px 13px;border-radius:10px;border:2px solid #a5d6a7;font-size:.97rem;outline:none;transition:border-color .2s}
+.word-input-big:focus{border-color:#43a047}
+.accent-sel{width:100%;padding:7px 10px;border-radius:9px;border:1.5px solid #a5d6a7;font-size:.83rem;background:#fff;color:#2e7d32;cursor:pointer}
+.batch-input{width:100%;padding:9px 11px;border-radius:10px;border:2px solid #a5d6a7;font-size:.85rem;font-family:inherit;resize:vertical;min-height:96px;outline:none;transition:border-color .2s}
+.batch-input:focus{border-color:#43a047}
+.batch-hint{font-size:.73rem;color:#81c784}
+.lbl{font-size:.78rem;font-weight:700;color:#2e7d32}
+
+/* Buttons */
+.btn{padding:8px 15px;border-radius:9px;border:none;cursor:pointer;font-size:.83rem;font-weight:600;transition:background .15s,transform .1s;display:inline-flex;align-items:center;gap:5px}
+.btn:active{transform:scale(.95)}
+.btn-primary{background:#1976d2;color:#fff}.btn-primary:hover{background:#1565c0}
+.btn-purple{background:#6a1b9a;color:#fff}.btn-purple:hover{background:#4a148c}
+.btn-green{background:#43a047;color:#fff}.btn-green:hover{background:#388e3c}
+.btn-danger{background:#e53e3e;color:#fff}.btn-danger:hover{background:#c53030}
+.btn-gray{background:#90a4ae;color:#fff}.btn-gray:hover{background:#78909c}
+.btn-outline{background:transparent;border:1.5px solid #b0bec5;color:#546e7a}.btn-outline:hover{background:#f7fafc}
+.btn-sm{padding:4px 10px;font-size:.76rem}
+
+/* Toast */
+.toast{position:fixed;bottom:26px;right:26px;background:#1a202c;color:#fff;padding:10px 20px;border-radius:12px;font-size:.86rem;display:none;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.3);animation:su .25s ease}
+@keyframes su{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:#cbd5e0;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#a0aec0}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="app-header">
+  <div class="app-title">📖 英文單字朗讀學習系統</div>
+  <div class="app-status" id="app-status">載入中…</div>
+</div>
+
+<!-- Tab Bar -->
+<nav class="tab-bar">
+  <button class="tab-btn active" data-tab="player">
+    🔊 朗讀 &amp; 歷史
+    <span class="tab-badge" id="queue-count">0</span>
+  </button>
+  <button class="tab-btn" data-tab="input">
+    📥 輸入單字
+    <span class="tab-badge" id="word-count">0</span>
+  </button>
+</nav>
+
+<!-- ════ PAGE 1: 朗讀 + 歷史 ════ -->
+<div class="tab-page active" id="page-player">
+  <div class="p1-grid">
+
+    <!-- 左：朗讀控制 + 佇列 + 單字庫 -->
+    <div class="player-col">
+
+      <!-- 朗讀控制台 -->
+      <div class="card player-card">
+        <div class="card-title">🔊 朗讀控制台</div>
+        <div id="now-word" class="now-word">（尚無單字）</div>
+        <div id="now-zh" class="now-zh"></div>
+        <div class="ctrl-row">
+          <button class="ctrl-btn" id="btn-prev" title="上一個">⏮</button>
+          <button class="ctrl-btn" id="btn-play" title="播放">▶</button>
+          <button class="ctrl-btn" id="btn-pause" title="暫停">⏸</button>
+          <button class="ctrl-btn" id="btn-next" title="下一個">⏭</button>
+          <button class="ctrl-btn" id="btn-stop" title="停止">⏹</button>
+        </div>
+        <div class="prog-wrap"><div class="prog-fill" id="prog-fill"></div></div>
+        <div class="prog-lbl" id="prog-lbl"></div>
+        <div class="settings-row">
+          <label>發音口音
+            <select id="accent-player">
+              <option value="en-US">美式 en-US</option>
+              <option value="en-GB">英式 en-GB</option>
+              <option value="en-AU">澳式 en-AU</option>
+            </select>
+          </label>
+          <label>英文重複
+            <select id="en-repeat">
+              <option value="1">1 次</option>
+              <option value="2">2 次</option>
+              <option value="3" selected>3 次</option>
+              <option value="5">5 次</option>
+            </select>
+          </label>
+          <label>速度
+            <input type="range" id="speed-range" min="0.5" max="1.5" step="0.1" value="0.9">
+            <span id="speed-label">0.9x</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 朗讀佇列 -->
+      <div class="card queue-card">
+        <div class="queue-hdr">
+          <div class="card-title">📋 朗讀佇列</div>
+          <button class="btn btn-danger btn-sm" id="btn-clear-queue">清空</button>
+          <button class="btn btn-green btn-sm" id="btn-load-all">載入全部單字</button>
+        </div>
+        <div class="queue-scroll" id="queue-list"></div>
+      </div>
+
+      <!-- 單字庫 -->
+      <div class="card wordlist-card">
+        <div class="wl-hdr">
+          <div class="card-title">🗂 單字庫</div>
+          <button class="btn btn-outline btn-sm" id="btn-fill-translate">🌐 補齊翻譯</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>英文</th><th>中文</th><th>發音</th><th>日期</th><th></th></tr></thead>
+            <tbody id="word-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /player-col -->
+
+    <!-- 右：歷史紀錄（日期清單）-->
+    <div>
+      <div class="card history-card">
+        <div class="card-title">🕘 歷史紀錄</div>
+        <p class="hist-intro">點選日期 → 載入該日所有單字到朗讀佇列並自動播放<br><small style="color:#b0bec5">點 🗑 刪除該日所有單字（含 Excel）</small></p>
+        <div class="date-list" id="history-list"></div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page-player -->
+
+<!-- ════ PAGE 2: 輸入單字 ════ -->
+<div class="tab-page" id="page-input">
+  <div class="p2-grid">
+
+    <!-- 匯入 Excel -->
+    <div class="card upload-card">
+      <div class="card-title">📂 匯入 Excel 檔案</div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none">
+        <div class="dz-icon">📂</div>
+        <div class="dz-main">點選此處或拖拉 Excel 檔案</div>
+        <div class="dz-sub">.xlsx &nbsp;|&nbsp; 自動補齊缺少的中文翻譯</div>
+      </div>
+      <div class="import-result" id="import-result"></div>
+      <p style="margin-top:10px;font-size:.78rem;color:#90a4ae">已存在的單字自動略過，不重複匯入</p>
+    </div>
+
+    <!-- 手動輸入 -->
+    <div class="card manual-card">
+      <div class="card-title">✏️ 手動輸入單字</div>
+      <div class="manual-form">
+        <select id="accent-input" class="accent-sel">
+          <option value="en-US">發音：美式 en-US</option>
+          <option value="en-GB">發音：英式 en-GB</option>
+          <option value="en-AU">發音：澳式 en-AU</option>
+        </select>
+        <div class="lbl">單一新增</div>
+        <div class="input-row">
+          <input type="text" id="word-input" class="word-input-big" placeholder="輸入英文單字…" autocomplete="off"/>
+          <button class="btn btn-green" id="btn-add-word">新增</button>
+        </div>
+        <div class="lbl" style="margin-top:4px">批次新增</div>
+        <textarea id="batch-input" class="batch-input" placeholder="每行一個單字，或用逗號分隔&#10;例：apple&#10;banana&#10;challenge"></textarea>
+        <div class="batch-hint">每行一個、或逗號分隔。自動翻譯並存入 Excel。</div>
+        <button class="btn btn-primary" id="btn-add-batch" style="align-self:flex-start">批次新增</button>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page-input -->
+
+<div class="toast" id="toast"></div>
+<script>
+const API='';
+let allWords=[],queue=[],queueIdx=0,playing=false,paused=false,stopReq=false;
+let historyData=[];
+let playSession=0;  // 每次啟動播放遞增，舊迴圈比對後自動放棄
+
+/* ── Utils ── */
+function toast(msg,dur=2800){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.display='block';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',dur);
+}
+function setStatus(msg){document.getElementById('app-status').textContent=msg;}
+
+/* ── Tabs ── */
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.tab-page').forEach(p=>p.classList.toggle('active',p.id==='page-'+tab));
+}
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+
+/* ── TTS ── */
+function speak(text,lang,rate,session){
+  return new Promise(resolve=>{
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=lang; u.rate=parseFloat(rate);
+    // 只有當 session 仍有效才 resolve，否則靜默放棄
+    const done=()=>{ if(playSession===session) resolve(); else resolve(); };
+    u.onend=done; u.onerror=done;
+    speechSynthesis.speak(u);
+  });
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+/* ── Play Engine ── */
+async function playQueue(){
+  if(queue.length===0){toast('佇列是空的');return;}
+  // 遞增 session，讓所有舊迴圈的 speak() 回調失效
+  const mySession = ++playSession;
+  playing=true;paused=false;stopReq=false;
+  updateCtrlUI();
+  for(let i=queueIdx;i<queue.length;i++){
+    // 雙重檢查：stopReq 或 session 已被新播放取代
+    if(stopReq || playSession!==mySession) break;
+    queueIdx=i; renderQueue();
+    const item=queue[i];
+    const lang=document.getElementById('accent-player').value;
+    const rep=parseInt(document.getElementById('en-repeat').value)||3;
+    const rate=document.getElementById('speed-range').value;
+    /* 顯示當前單字 */
+    const nw=document.getElementById('now-word');
+    const nz=document.getElementById('now-zh');
+    nw.style.opacity=0;
+    setTimeout(()=>{ if(playSession===mySession){nw.textContent=item.word;nw.style.opacity=1;} },120);
+    nz.textContent=item.chinese||'';
+    setProgress(i,queue.length);
+    /* 英文 x N */
+    for(let r=0;r<rep;r++){
+      if(stopReq || playSession!==mySession) break;
+      await speak(item.word,lang,rate,mySession);
+      if(!stopReq && playSession===mySession) await sleep(320);
+    }
+    /* 中文 x1 */
+    if(!stopReq && playSession===mySession && item.chinese){
+      await speak(item.chinese,'zh-TW',rate,mySession);
+      if(!stopReq && playSession===mySession) await sleep(450);
+    }
+    /* 暫停等候 */
+    while(paused && !stopReq && playSession===mySession) await sleep(150);
+  }
+  // 只有當自己仍是最新 session 才更新 UI
+  if(playSession===mySession){
+    if(!stopReq){
+      document.getElementById('now-word').textContent='✓ 播放完畢';
+      document.getElementById('now-zh').textContent='';
+      setProgress(queue.length,queue.length);
+      queueIdx=0;
+    }
+    playing=false; updateCtrlUI(); renderQueue();
+  }
+}
+
+function setProgress(cur,total){
+  const pct=total===0?0:Math.round(cur/total*100);
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-lbl').textContent=total===0?'':(cur+1)+' / '+total;
+}
+function updateCtrlUI(){
+  document.getElementById('btn-play').style.display =playing&&!paused?'none':'flex';
+  document.getElementById('btn-pause').style.display=playing&&!paused?'flex':'none';
+}
+
+/* ── Queue ── */
+function renderQueue(){
+  const c=document.getElementById('queue-list');
+  document.getElementById('queue-count').textContent=queue.length;
+  if(queue.length===0){
+    c.innerHTML='<div class="q-empty">佇列為空｜從下方單字庫或右側歷史點選日期載入</div>';
+    return;
+  }
+  c.innerHTML=queue.map((w,i)=>`
+    <div class="q-item${i===queueIdx&&playing?' playing':''}"
+         onclick="jumpToQueue(${i})"
+         title="從此開始朗讀"
+         style="cursor:pointer">
+      <span class="q-num">${i+1}</span>
+      <span class="q-word">${w.word}</span>
+      <span class="q-zh">${w.chinese||''}</span>
+      <span class="q-rm" onclick="event.stopPropagation();rmQ(${i})" title="移除">✕</span>
+    </div>`).join('');
+  const el=c.querySelectorAll('.q-item')[queueIdx];
+  if(el&&playing)el.scrollIntoView({block:'nearest'});
+}
+function addToQueue(w){
+  if(queue.find(x=>x.word.toLowerCase()===w.word.toLowerCase())){toast('「'+w.word+'」已在佇列中');return;}
+  queue.push(w);renderQueue();
+}
+window.addToQueue=addToQueue;
+function rmQ(i){
+  queue.splice(i,1);
+  if(queueIdx>=queue.length)queueIdx=Math.max(0,queue.length-1);
+  renderQueue();
+}
+window.rmQ=rmQ;
+function jumpToQueue(i){
+  if(i<0||i>=queue.length)return;
+  // 取消語音、標記停止（讓舊迴圈感知）
+  speechSynthesis.cancel();
+  stopReq=true;
+  paused=false;
+  // 立刻設定新位置並啟動（playQueue 內會遞增 session，舊迴圈自動廢棄）
+  queueIdx=i;
+  stopReq=false;
+  playQueue();
+}
+window.jumpToQueue=jumpToQueue;
+
+/* ── Word Table ── */
+function renderWordTable(){
+  document.getElementById('word-count').textContent=allWords.length;
+  const tb=document.getElementById('word-tbody');
+  if(!allWords.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:#a0aec0;padding:16px">尚無單字</td></tr>';return;}
+  tb.innerHTML=allWords.map(w=>`
+    <tr onclick="addToQueue(${JSON.stringify(w).replace(/"/g,'&quot;')})" title="點選加入朗讀佇列">
+      <td><b style="color:#1565c0">${w.word}</b></td>
+      <td>${w.chinese||'<span style="color:#cbd5e0">—</span>'}</td>
+      <td><span class="b-acc">${w.accent||'en-US'}</span></td>
+      <td><span class="b-date">${w.date||''}</span></td>
+      <td><button class="btn btn-danger btn-sm" style="padding:2px 7px"
+          onclick="event.stopPropagation();delWord(this.dataset.w)" data-w="${w.word}">✕</button></td>
+    </tr>`).join('');
+}
+async function delWord(word){
+  if(!confirm('確定刪除「'+word+'」？'))return;
+  const r=await fetch(API+'/api/delete_word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word})});
+  const d=await r.json();
+  if(d.ok){toast('已刪除 '+word);await refreshWords();}else toast('刪除失敗');
+}
+window.delWord=delWord;
+
+/* ════════════════════════════════════
+   歷史紀錄：只顯示日期清單
+   點選日期 → 清空佇列 → 載入該日單字 → 自動播放
+════════════════════════════════════ */
+function renderHistory(history){
+  historyData=history||[];
+  const c=document.getElementById('history-list');
+  if(!historyData.length){
+    c.innerHTML='<div class="hist-empty">尚無歷史紀錄</div>';
+    return;
+  }
+  c.innerHTML=historyData.map((entry,gi)=>`
+    <div class="date-row" id="dr-${gi}">
+      <div class="date-row-click" onclick="loadDateAndPlay(${gi})">
+        <span class="date-icon">📅</span>
+        <div class="date-info">
+          <div class="date-main">${entry.date}</div>
+          <div class="date-sub">${entry.words.length} 個單字</div>
+        </div>
+        <span class="date-arrow">▶</span>
+      </div>
+      <button class="date-del" onclick="deleteHistDate('${entry.date}',${gi})" title="刪除此日紀錄">🗑</button>
+    </div>`).join('');
+}
+async function deleteHistDate(date,gi){
+  if(!confirm('確定刪除「'+date+'」加入的所有單字？\n此操作將同步從 Excel 移除，無法復原。'))return;
+  const r=await fetch(API+'/api/delete_history_date',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date})});
+  const d=await r.json();
+  if(d.ok){
+    toast('已刪除 '+date+' 共 '+d.count+' 個單字');
+    await refreshWords();
+    await refreshHistory();
+  }else toast('刪除失敗：查無該日資料');
+}
+window.deleteHistDate=deleteHistDate;
+
+let activeHistIdx=-1;
+async function loadDateAndPlay(gi){
+  const entry=historyData[gi];
+  if(!entry)return;
+
+  /* 標記 active */
+  document.querySelectorAll('.date-row').forEach((el,i)=>el.classList.toggle('active',i===gi));
+  activeHistIdx=gi;
+
+  /* 若正在播放，先停止 */
+  if(playing){
+    stopReq=true; paused=false;
+    speechSynthesis.cancel();
+    await sleep(150);
+  }
+
+  /* 清空舊佇列，載入該日單字 */
+  queue=[]; queueIdx=0;
+  entry.words.forEach(w=>queue.push(w));
+  renderQueue();
+  toast('📅 '+entry.date+'：載入 '+entry.words.length+' 個單字，開始播放');
+
+  /* 切回朗讀 tab 並播放 */
+  switchTab('player');
+  await sleep(200);
+  playQueue();
+}
+
+/* ── API ── */
+async function refreshWords(){
+  try{
+    const r=await fetch(API+'/api/words');
+    const d=await r.json();
+    if(d.ok){allWords=d.words;renderWordTable();}
+  }catch(e){setStatus('⚠ 無法連線到伺服器');}
+}
+async function refreshHistory(){
+  try{
+    const r=await fetch(API+'/api/history');
+    const d=await r.json();
+    if(d.ok)renderHistory(d.history);
+  }catch(e){}
+}
+
+/* ── Add Word ── */
+async function addWord(){
+  const inp=document.getElementById('word-input');
+  const word=inp.value.trim(); if(!word){inp.focus();return;}
+  const accent=document.getElementById('accent-input').value;
+  setStatus('查詢翻譯中…');
+  try{
+    const r=await fetch(API+'/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word,accent})});
+    const d=await r.json();
+    if(d.ok){
+      toast(d.new?'✅ 新增：'+d.word+' → '+d.chinese:'「'+d.word+'」已存在：'+d.chinese);
+      inp.value='';inp.focus();
+      await refreshWords();await refreshHistory();setStatus('就緒');
+    }else{toast('新增失敗');setStatus('錯誤');}
+  }catch(e){toast('無法連線伺服器');setStatus('錯誤');}
+}
+
+/* ── Batch Add ── */
+async function addBatch(){
+  const raw=document.getElementById('batch-input').value.trim();
+  if(!raw){toast('請輸入單字');return;}
+  const words=raw.split(/[\n,，]+/).map(w=>w.trim()).filter(Boolean);
+  const accent=document.getElementById('accent-input').value;
+  let added=0,skipped=0;
+  for(let i=0;i<words.length;i++){
+    setStatus('批次新增 ('+(i+1)+'/'+words.length+')…');
+    try{
+      const r=await fetch(API+'/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word:words[i],accent})});
+      const d=await r.json();
+      if(d.ok&&d.new)added++;else skipped++;
+    }catch(e){skipped++;}
+  }
+  document.getElementById('batch-input').value='';
+  await refreshWords();await refreshHistory();
+  toast('✅ 新增 '+added+' 個，略過 '+skipped+' 個重複');
+  setStatus('就緒');
+}
+
+/* ── Excel Import ── */
+async function importExcel(file){
+  const fd=new FormData();fd.append('file',file);
+  setStatus('匯入 Excel 中…');
+  const ri=document.getElementById('import-result');ri.style.display='none';
+  try{
+    const r=await fetch(API+'/api/import_excel',{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.ok){
+      ri.style.display='block';
+      ri.textContent='✅ 匯入完成：新增 '+d.added+' 個，略過 '+d.skipped+' 個重複';
+      await refreshWords();await refreshHistory();
+      toast('✅ 匯入 '+d.added+' 個新單字');
+    }else{ri.style.display='block';ri.textContent='❌ '+d.error;}
+  }catch(e){toast('匯入錯誤：'+e.message);}
+  setStatus('就緒');
+}
+
+/* ── Ctrl Bindings ── */
+document.getElementById('btn-play').addEventListener('click',()=>{
+  if(paused){paused=false;playing=true;updateCtrlUI();playQueue();return;}
+  if(!playing)playQueue();
+});
+document.getElementById('btn-pause').addEventListener('click',()=>{
+  if(playing&&!paused){paused=true;speechSynthesis.cancel();updateCtrlUI();}
+});
+document.getElementById('btn-stop').addEventListener('click',()=>{
+  stopReq=true;paused=false;playing=false;
+  playSession++;            // 廢棄所有殘留迴圈
+  speechSynthesis.cancel();
+  queueIdx=0;updateCtrlUI();
+  document.getElementById('now-word').textContent='（已停止）';
+  document.getElementById('now-zh').textContent='';
+  setProgress(0,0);renderQueue();
+  document.querySelectorAll('.date-row').forEach(el=>el.classList.remove('active'));
+});
+document.getElementById('btn-prev').addEventListener('click',()=>{
+  speechSynthesis.cancel();stopReq=true;
+  setTimeout(()=>{queueIdx=Math.max(0,queueIdx-1);stopReq=false;playQueue();},120);
+});
+document.getElementById('btn-next').addEventListener('click',()=>{
+  speechSynthesis.cancel();stopReq=true;
+  setTimeout(()=>{queueIdx=Math.min(queue.length-1,queueIdx+1);stopReq=false;playQueue();},120);
+});
+document.getElementById('speed-range').addEventListener('input',function(){
+  document.getElementById('speed-label').textContent=parseFloat(this.value).toFixed(1)+'x';
+});
+document.getElementById('btn-load-all').addEventListener('click',()=>{
+  queue=[];queueIdx=0;
+  allWords.forEach(w=>queue.push(w));
+  renderQueue();
+  toast('已載入全部 '+allWords.length+' 個單字');
+});
+document.getElementById('btn-clear-queue').addEventListener('click',()=>{
+  queue=[];queueIdx=0;
+  if(playing){
+    stopReq=true;paused=false;
+    playSession++;          // 廢棄殘留迴圈
+    speechSynthesis.cancel();
+    playing=false;updateCtrlUI();
+  }
+  renderQueue();
+  document.querySelectorAll('.date-row').forEach(el=>el.classList.remove('active'));
+  toast('佇列已清空');
+});
+document.getElementById('btn-fill-translate').addEventListener('click',async()=>{
+  setStatus('批次補齊翻譯中…');
+  try{
+    const r=await fetch(API+'/api/fill_translations',{method:'POST'});
+    const d=await r.json();
+    toast('✅ 已補齊 '+d.filled+' 個中文翻譯');
+    await refreshWords();await refreshHistory();
+  }catch(e){toast('翻譯失敗：'+e.message);}
+  setStatus('就緒');
+});
+document.getElementById('btn-add-word').addEventListener('click',addWord);
+document.getElementById('word-input').addEventListener('keydown',e=>{if(e.key==='Enter')addWord();});
+document.getElementById('btn-add-batch').addEventListener('click',addBatch);
+
+const dz=document.getElementById('drop-zone');
+const fi=document.getElementById('file-input');
+dz.addEventListener('click',()=>fi.click());
+fi.addEventListener('change',()=>{if(fi.files[0])importExcel(fi.files[0]);fi.value='';});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('drag-over');
+  if(e.dataTransfer.files[0])importExcel(e.dataTransfer.files[0]);
+});
+
+/* ── Init ── */
+(async()=>{
+  updateCtrlUI();renderQueue();
+  await refreshWords();
+  await refreshHistory();
+  // 自動補齊缺少中文翻譯的單字
+  const missing=allWords.filter(w=>!w.chinese);
+  if(missing.length>0){
+    setStatus('自動補齊 '+missing.length+' 個缺少翻譯的單字…');
+    try{
+      const r=await fetch(API+'/api/fill_translations',{method:'POST'});
+      const d=await r.json();
+      if(d.ok&&d.filled>0){
+        allWords=d.all_words;
+        renderWordTable();
+        toast('✅ 已自動補齊 '+d.filled+' 個中文翻譯');
+      }
+    }catch(e){}
+  }
+  setStatus('就緒 ✔');
+})();
+</script>
+</body>
+</html>
